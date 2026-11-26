@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Carte avantages CMVB</title>
+  <meta name="theme-color" content="#002060">
+  <link rel="icon" href="icones/icone-192.png">
+  <!-- Page ouverte par le QR code de la carte, chez le commerçant : elle affiche en plein écran
+       la page de validation de la web-app (apps_script/Validation.html). -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #f3f5fa; font-family: "Segoe UI", Roboto, system-ui, sans-serif; }
+    #page { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #f3f5fa; }
+    #attente { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; gap: 18px; background: #002060; color: #c9d6f0; font-weight: 600;
+               transition: opacity .3s; }
+    #attente img { width: 112px; height: 112px; }
+    #attente.fini { opacity: 0; pointer-events: none; }
+    .message { max-width: 420px; margin: 18vh auto 0; padding: 24px; text-align: center; color: #b42318; font-weight: 600; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="attente"><img src="icones/icone-192.png" alt=""><span>Lecture de la carte…</span></div>
+  <p id="invalide" class="message hidden">Carte invalide. Vérifier que le QR code a été scanné en entier.</p>
+  <iframe id="page" class="hidden" title="Validation de l'offre"></iframe>
+
+  <script src="config.js"></script>
+  <script>
+    var token = new URLSearchParams(location.search).get("t") || "";
+
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(token) || !window.CMVB_WEBAPP_URL) {
+      document.getElementById("attente").classList.add("fini");
+      document.getElementById("invalide").classList.remove("hidden");
+    } else {
+      var frame = document.getElementById("page");
+      frame.addEventListener("load", function () { document.getElementById("attente").classList.add("fini"); });
+      frame.src = window.CMVB_WEBAPP_URL + "?t=" + encodeURIComponent(token);
+      frame.classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>

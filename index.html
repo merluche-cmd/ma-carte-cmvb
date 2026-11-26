@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ma carte CMVB</title>
+  <meta name="theme-color" content="#002060">
+  <meta name="description" content="Carte avantages des licenciés du Castres Massaguel Volley-Ball">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/icone-192.png">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ma carte CMVB">
+  <!-- Page installable : elle affiche en plein écran la carte servie par la web-app du club
+       (apps_script/Carte.html). Une fois installée, l'icône n'a pas la pastille de Chrome. -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #eef2f9; font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #1b2333; }
+    #carte { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #eef2f9; }
+    body.with-bar #carte { height: calc(100% - var(--bar, 0px)); }
+
+    /* Écran d'attente pendant le chargement de la carte */
+    #attente { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+               justify-content: center; gap: 18px; background: #002060; color: #fff; transition: opacity .3s; }
+    #attente img { width: 112px; height: 112px; }
+    #attente p { margin: 0; font-weight: 600; color: #c9d6f0; }
+    #attente.fini { opacity: 0; pointer-events: none; }
+
+    .message { max-width: 420px; margin: 18vh auto 0; padding: 24px; text-align: center; }
+    .message img { width: 96px; height: 96px; }
+    .message h1 { font-size: 22px; color: #002060; margin: 12px 0 8px; }
+    .message p { margin: 0; color: #475467; line-height: 1.5; }
+
+    /* Barre « Installer » (seulement dans le navigateur, pas dans l'application installée) */
+    #barre { position: fixed; left: 0; right: 0; bottom: 0; display: none; gap: 10px; align-items: center;
+             padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #002060; color: #fff; }
+    body.with-bar #barre { display: flex; }
+    #barre img { width: 36px; height: 36px; flex: none; }
+    #barre p { margin: 0; flex: 1; font-size: 14px; line-height: 1.35; }
+    #barre button { flex: none; border: 0; border-radius: 9px; padding: 9px 14px; font: inherit; font-weight: 700;
+                    background: #29b173; color: #fff; cursor: pointer; }
+    #barre .fermer { background: transparent; color: #c9d6f0; padding: 6px 8px; font-size: 20px; line-height: 1; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="attente"><img src="icones/icone-192.png" alt=""><p>Ouverture de votre carte…</p></div>
+
+  <div id="sans-carte" class="message hidden">
+    <img src="icones/icone-192.png" alt="">
+    <h1>Ma carte CMVB</h1>
+    <p>Ouvrez le lien « Ouvrir ma carte » reçu par e-mail : votre carte s'affichera ici.</p>
+  </div>
+
+  <iframe id="carte" class="hidden" title="Ma carte CMVB" allow="clipboard-write"></iframe>
+
+  <div id="barre" role="region" aria-label="Installer la carte">
+    <img src="icones/icone-192.png" alt="">
+    <p id="barre-texte">Installez votre carte : elle s'ouvrira d'un toucher depuis l'écran d'accueil.</p>
+    <button type="button" id="installer">Installer</button>
+    <button type="button" class="fermer" id="fermer" aria-label="Fermer">×</button>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    var STORAGE_KEY = "cmvb_carte";
+    var TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
+
+    function byId(id) { return document.getElementById(id); }
+
+    // Jeton de la carte : dans le lien reçu par e-mail (?carte=…), puis mémorisé sur le téléphone
+    // pour que l'icône installée (qui ouvre la page sans paramètre) retrouve la bonne carte.
+    function cardToken() {
+      var fromLink = new URLSearchParams(location.search).get("carte") || "";
+      try {
+        if (TOKEN_PATTERN.test(fromLink)) {
+          localStorage.setItem(STORAGE_KEY, fromLink);
+          return fromLink;
+        }
+        var saved = localStorage.getItem(STORAGE_KEY) || "";
+        return TOKEN_PATTERN.test(saved) ? saved : "";
+      } catch (error) {
+        return TOKEN_PATTERN.test(fromLink) ? fromLink : "";
+      }
+    }
+
+    var token = cardToken();
+
+    if (!token || !window.CMVB_WEBAPP_URL) {
+      byId("attente").classList.add("fini");
+      byId("sans-carte").classList.remove("hidden");
+    } else {
+      var frame = byId("carte");
+      frame.addEventListener("load", function () { byId("attente").classList.add("fini"); });
+      frame.src = window.CMVB_WEBAPP_URL + "?carte=" + encodeURIComponent(token) + "&app=1";
+      frame.classList.remove("hidden");
+    }
+
+    // --- Installation -------------------------------------------------------
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    var installPrompt = null;
+    var isIphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+    function showBar() {
+      if (standalone || !token) { return; }
+      document.body.classList.add("with-bar");
+      document.body.style.setProperty("--bar", byId("barre").offsetHeight + "px");
+    }
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      installPrompt = event;
+    });
+
+    byId("installer").addEventListener("click", function () {
+      if (installPrompt) {
+        installPrompt.prompt();
+        installPrompt.userChoice.then(function () { installPrompt = null; });
+        return;
+      }
+      byId("barre-texte").textContent = isIphone
+        ? "Dans Safari : bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil »."
+        : "Dans Chrome : menu ⋮ en haut à droite, puis « Installer l'application » ou « Ajouter à l'écran d'accueil ».";
+      byId("installer").classList.add("hidden");
+      document.body.style.setProperty("--bar", byId("barre").offsetHeight + "px");
+    });
+
+    byId("fermer").addEventListener("click", function () {
+      document.body.classList.remove("with-bar");
+    });
+
+    window.addEventListener("appinstalled", function () {
+      document.body.classList.remove("with-bar");
+    });
+
+    showBar();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>
