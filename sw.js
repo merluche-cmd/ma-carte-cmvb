@@ -1,9 +1,9 @@
 // Service worker de « Ma carte CMVB » : garde en mémoire l'enveloppe de la page
 // (page, icônes, manifeste) pour qu'elle s'ouvre instantanément. La carte elle-même
 // vient toujours de la web-app du club (connexion internet nécessaire).
-const CACHE = "ma-carte-cmvb-v3";
+const CACHE = "ma-carte-cmvb-v4";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
-               "./icones/icone-192.png", "./icones/icone-512.png"];
+               "./icones/carte-192.png", "./icones/carte-512.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
